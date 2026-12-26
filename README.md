@@ -1,8 +1,12 @@
 # Guía de codo
 
-Rutina guiada de ejercicios para codo de tenista. Una pantalla (tablet, portátil o tele) muestra el brazo en 3D, marca el ritmo y cuenta repeticiones. El móvil, sujeto al dorso de la mano, mide el movimiento con el acelerómetro.
+Rutina guiada de ejercicios para el dolor de codo y antebrazo: codo de tenista, codo de golfista y sobrecargas de extensores y flexores. Una pantalla (tablet, portátil o tele) muestra el brazo en 3D, marca el ritmo y cuenta repeticiones. El móvil, sujeto al dorso de la mano, mide el movimiento con el acelerómetro.
 
 Es una web estática, sin cuentas ni compilación. Necesita HTTPS para que el navegador deje usar el sensor.
+
+## Localizador de dolor
+
+La pestaña «¿Dónde duele?» parte de siete puntos del brazo, descarta señales de alerta y propone pruebas de tocar y mover para orientar sobre el músculo más probable. Después carga en la guía los ejercicios indicados. Cuando el resultado apunta a un nervio o a una articulación, no propone ejercicios y recomienda consultar. La regla está en `zonas.js`, con sus fuentes.
 
 ## Uso
 
@@ -19,6 +23,9 @@ Sin móvil también funciona: las repeticiones se cuentan por tiempo.
 | `index.html` | Interfaz y estilos |
 | `app.js` | Pantalla guía, móvil sensor, registros y gráficas |
 | `sala.js` | Conexión entre dispositivos (WebRTC con PeerJS) |
+| `ejercicios.js` | Ejercicios agrupados por zona, con su postura en 3D |
+| `zonas.js` | Zonas, pruebas, resultados y fuentes del localizador |
+| `dolor.js` | Pantalla del localizador |
 | `logic.js` | Ángulo del sensor, motor de la sesión y regla de carga |
 | `arm.js` | Brazo en 3D (three.js) |
 | `track.js` | Pista de ritmo con tu bola |

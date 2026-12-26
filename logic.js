@@ -69,38 +69,49 @@ class Session {
   }
 }
 
+if (typeof module !== 'undefined') Object.assign(globalThis, require('./ejercicios.js'));
 const PHASES = [
-  { name: 'Estático', when: 'Si mover la muñeca pasa de 2/10', ex: 'iso', sets: 5, reps: 1, hold: 30, kg: 0, freq: '2 veces al día', dose: '5 aguantes de 30 a 45 s' },
-  { name: 'Movimiento', when: 'Semanas 0 a 2', ex: 'ext', sets: 1, reps: 12, kg: 0, freq: '2 veces al día', dose: '12 a 15 repeticiones' },
-  { name: 'Carga ligera', when: 'Semanas 2 a 6', ex: 'ext', sets: 3, reps: 8, kg: 0, freq: '1 vez al día, ambos brazos', dose: '3 series de 8 a 12' },
-  { name: 'Fuerza', when: 'Desde la semana 6', ex: 'ext', sets: 3, reps: 6, kg: 0, freq: 'Días alternos', dose: '3 series de 6 a 8 con más peso' }
+  { name: 'Estático', when: 'Si mover la muñeca pasa de 2/10', freq: '2 veces al día', dose: '5 aguantes de 30 a 45 s' },
+  { name: 'Movimiento', when: 'Semanas 0 a 2', sets: 1, reps: 12, freq: '2 veces al día', dose: '12 a 15 repeticiones' },
+  { name: 'Carga ligera', when: 'Semanas 2 a 6', sets: 3, reps: 8, freq: '1 vez al día, ambos brazos', dose: '3 series de 8 a 12' },
+  { name: 'Fuerza', when: 'Desde la semana 6', sets: 3, reps: 6, freq: 'Días alternos', dose: '3 series de 6 a 8 con más peso' }
 ];
-const fromPhase = i => { const { ex, sets, reps, kg, hold = 30 } = PHASES[i]; return { phase: i, ex, sets, reps, kg, hold }; };
+// Ajustes al entrar en una fase. Mantiene el ejercicio si ya es de movimiento.
+function fromPhase(i, ex = 'ext') {
+  const base = BASE[EX[ex].grp];
+  if (i === 0) { const e = EX[base[0]]; return { phase: 0, ex: base[0], sets: e.sets, reps: 1, kg: 0, hold: e.hold }; }
+  return { phase: i, ex: EX[ex].iso ? base[1] : ex, sets: PHASES[i].sets, reps: PHASES[i].reps, kg: 0 };
+}
 
-// Decide con las últimas sesiones hechas con la misma carga.
-function advise(cfg, sessions, weeks) {
-  const same = s => s.phase === cfg.phase && s.ex === cfg.ex && s.kg === cfg.kg && s.reps === cfg.reps && s.side === cfg.side;
-  const last = sessions[sessions.length - 1];
-  if (!last) return { k: 'keep', t: 'Haz la primera sesión y apunta el dolor.' };
-  if (last.pain >= 6) return { k: 'stop', t: 'La última sesión llegó a 6 o más. Descansa y consúltalo con tu fisio antes de seguir.' };
+// Decide con las últimas sesiones de este ejercicio y esta carga.
+function advise(cfg, all, weeks) {
+  const e = EX[cfg.ex], same = s => s.phase === cfg.phase && s.kg === cfg.kg && s.reps === cfg.reps;
+  if (all.length && all[all.length - 1].pain >= 6) return { k: 'stop', t: 'La última sesión llegó a 6 o más. Descansa y consúltalo con tu fisio antes de seguir.' };
+  const sessions = all.filter(s => s.ex === cfg.ex && s.side === cfg.side), last = sessions[sessions.length - 1];
+  if (!last) return { k: 'keep', t: 'Haz la primera sesión de este ejercicio y apunta el dolor.' };
+  const bad = last.pain > 2 || last.next === 'peor', why = last.pain > 2 ? 'La última pasó de 2/10. ' : 'Al día siguiente estabas peor. ';
+  if (e.iso) {
+    if (bad) return cfg.hold > 10 ? { k: 'down', t: why + 'Empuja con menos fuerza y aguanta menos tiempo.', set: { hold: cfg.hold > 20 ? 20 : 10 } } : { k: 'down', t: why + 'Descansa hoy y vuelve a probar más suave.' };
+    let n = 0; for (let i = sessions.length - 1; i >= 0 && sessions[i].pain <= 2 && sessions[i].next !== 'peor' && sessions[i].done; i--) n++;
+    if (BASE[e.grp][0] !== cfg.ex || e.grp === 'P') return { k: 'keep', t: 'Va bien. Mantenlo dentro de tu rutina.' };
+    return n < 3 ? { k: 'keep', t: `Mantén. Llevas ${n} de 3 sesiones buenas con este ejercicio.` } : { k: 'up', t: 'Tres sesiones buenas. Prueba ya con movimiento.', set: fromPhase(1, cfg.ex) };
+  }
   if (!same(last)) return { k: 'keep', t: 'Carga recién cambiada. Repite tres sesiones antes de volver a tocarla.' };
-  if (last.pain > 2 || last.next === 'peor') {
-    const why = last.pain > 2 ? 'La última pasó de 2/10. ' : 'Al día siguiente estabas peor. ';
-    if (cfg.kg > 0) { const kg = Math.max(0, cfg.kg - .5); return { k: 'down', t: why + `Baja a ${fmt(kg)} kg.`, set: { kg } }; }
-    if (cfg.phase > 1) return { k: 'down', t: why + 'Vuelve a la fase de movimiento, sin peso.', set: fromPhase(1) };
-    if (cfg.phase === 1) return { k: 'down', t: why + 'Pasa al ejercicio estático unos días.', set: fromPhase(0) };
-    return { k: 'down', t: why + 'Empuja con menos fuerza y aguanta menos tiempo.', set: { hold: 20 } };
+  if (bad) {
+    if (cfg.kg > 0) { const kg = Math.max(0, cfg.kg - .5); return { k: 'down', t: why + (kg ? `Baja a ${fmt(kg)} kg.` : 'Sigue sin peso.'), set: { kg } }; }
+    if (cfg.phase > 1) return { k: 'down', t: why + 'Vuelve a la fase de movimiento, sin peso.', set: fromPhase(1, cfg.ex) };
+    return { k: 'down', t: why + 'Pasa al ejercicio estático unos días.', set: fromPhase(0, cfg.ex) };
   }
   let run = 0;
   for (let i = sessions.length - 1; i >= 0 && same(sessions[i]) && sessions[i].pain <= 2 && sessions[i].next !== 'peor' && sessions[i].done; i--) run++;
   if (run < 3) return { k: 'keep', t: `Mantén. Llevas ${run} de 3 sesiones buenas con esta carga.` };
-  if (cfg.phase === 0) return { k: 'up', t: 'Tres sesiones buenas. Prueba ya con movimiento.', set: fromPhase(1) };
-  const top = [1, 15, 12, 8][cfg.phase];
-  if (cfg.reps < top) { const reps = Math.min(top, cfg.reps + (cfg.phase === 1 ? 3 : 2)); return { k: 'up', t: `Tres sesiones buenas. Sube a ${reps} repeticiones.`, set: { reps } }; }
-  if (cfg.phase === 1) return weeks >= 2 ? { k: 'up', t: 'Listo para la fase de carga ligera. Empieza sin peso.', set: fromPhase(2) } : { k: 'keep', t: 'Vas bien. Completa las dos semanas antes de cargar.' };
+  const ph = Math.max(1, cfg.phase), top = [15, 15, 12, 8][ph];
+  if (cfg.reps < top) { const reps = Math.min(top, cfg.reps + (ph === 1 ? 3 : 2)); return { k: 'up', t: `Tres sesiones buenas. Sube a ${reps} repeticiones.`, set: { reps } }; }
+  if (ph === 1) return weeks >= 2 ? { k: 'up', t: 'Listo para la fase de carga ligera. Empieza sin peso.', set: fromPhase(2, cfg.ex) } : { k: 'keep', t: 'Vas bien. Completa las dos semanas antes de cargar.' };
+  if (!e.kg) return { k: 'keep', t: 'Vas bien. Usa una goma o masilla algo más dura cuando te resulte fácil.' };
   if (cfg.tear !== 'no') return { k: 'keep', t: 'Toca añadir peso, pero antes confirma que la ecografía no mostró rotura.' };
-  const kg = cfg.kg + .5;
-  return { k: 'up', t: `Tres sesiones buenas. Sube a ${fmt(kg)} kg.`, set: { kg, reps: PHASES[cfg.phase].reps } };
+  const kg = cfg.kg + .5; if (kg > 5) return { k: 'keep', t: 'Has llegado al tope de peso de esta guía. Habla con tu fisio para seguir progresando.' };
+  return { k: 'up', t: `Tres sesiones buenas. Sube a ${fmt(kg)} kg.`, set: { kg, reps: PHASES[ph].reps } };
 }
 const fmt = n => String(Math.round(n * 100) / 100).replace('.', ',');
 if (typeof module !== 'undefined') module.exports = { calibrate, angleOf, Session, advise, PHASES, fromPhase };

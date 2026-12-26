@@ -1,14 +1,9 @@
 {
 const $ = id => document.getElementById(id);
-const EX = {
-  iso: { name: 'Aguante estático', short: 'Estático', how: 'La otra mano empuja hacia abajo sobre los nudillos y tú resistes sin moverte', tag: 'Extensor radial corto', at: 'ecrb', sensor: false },
-  ext: { name: 'Extensión de muñeca', short: 'Muñeca arriba y abajo', tag: 'Extensor radial corto', at: 'ecrb', sensor: true, low: 'Antebrazo en la mesa, palma abajo y mano colgando por el borde', high: 'Sube la mano hasta tu tope cómodo, sin pasar de 2/10' },
-  pro: { name: 'Giro de antebrazo', short: 'Giro de antebrazo', tag: 'Supinador', at: 'sup', sensor: true, low: 'Codo pegado al cuerpo, antebrazo apoyado y palma abajo', high: 'Gira la palma hacia arriba hasta tu tope cómodo' },
-  grip: { name: 'Agarre con masilla', short: 'Agarre', tag: 'Flexores de los dedos', at: 'flx', sensor: false }
-};
-const cfg = { phase: 1, ex: 'ext', side: 'der', kg: 0, sets: 1, reps: 12, hold: 30, tear: '?', start: null };
-const items = new Map(); // sesiones (s-…) y medidas de agarre (g-…)
-let S = null, voice = true, role = location.hash.startsWith('#movil') ? 'movil' : 'guia';
+const cfg = { phase: 1, ex: 'ext', side: 'der', kg: 0, sets: 1, reps: 12, hold: 30, tear: '?', start: null, plan: [], planName: '', zone: '' };
+const isIso = () => !!EX[cfg.ex].iso;
+const items = new Map(); // sesiones (s-…), medidas de agarre (g-…) y puntos de dolor (d-…)
+let S = null, voice = true, role = location.hash.startsWith('#movil') ? 'movil' : 'guia', view = role, tab = '';
 
 // ---------- Guardado en este navegador ----------
 const LS = 'guia-codo-v1';
@@ -17,10 +12,10 @@ const saveLocal = () => { try { localStorage.setItem(LS, JSON.stringify({ cfg, i
 const put = (id, data) => { if (id !== 'cfg') items.set(id, data); saveLocal(); draw(); };
 const del = id => { items.delete(id); saveLocal(); draw(); };
 const saveCfg = () => put('cfg');
-const okItem = ([k, v]) => /^[sg]-\d+$/.test(k) && v && Number.isFinite(v.at) && (k[0] === 's' ? Number.isFinite(v.pain) && EX[v.ex] : Number.isFinite(v.a));
+const okItem = ([k, v]) => /^[sgd]-\d+$/.test(k) && v && Number.isFinite(v.at) && (k[0] === 'd' ? ZONAS[v.zone] : k[0] === 's' ? Number.isFinite(v.pain) && EX[v.ex] : Number.isFinite(v.a));
 const takeCfg = d => {
   if (!d) return; const n = (v, lo, hi, def) => Number.isFinite(v) && v >= lo && v <= hi ? v : def;
-  Object.assign(cfg, { phase: Number.isInteger(d.phase) && PHASES[d.phase] ? d.phase : 1, ex: EX[d.ex] ? d.ex : 'ext', side: d.side === 'izq' ? 'izq' : 'der', kg: n(d.kg, 0, 5, 0), sets: n(d.sets, 1, 5, 1), reps: n(d.reps, 1, 15, 12), hold: n(d.hold, 20, 45, 30), tear: ['no', 'si'].includes(d.tear) ? d.tear : '?', start: Number.isFinite(d.start) ? d.start : null });
+  Object.assign(cfg, { phase: Number.isInteger(d.phase) && PHASES[d.phase] ? d.phase : 1, ex: EX[d.ex] ? d.ex : 'ext', side: d.side === 'izq' ? 'izq' : 'der', kg: n(d.kg, 0, 5, 0), sets: n(d.sets, 1, 5, 1), reps: n(d.reps, 1, 15, 12), hold: n(d.hold, 10, 45, 30), tear: ['no', 'si'].includes(d.tear) ? d.tear : '?', start: Number.isFinite(d.start) ? d.start : null, plan: Array.isArray(d.plan) ? d.plan.filter(k => EX[k]).slice(0, 6) : [], planName: String(d.planName || '').slice(0, 60), zone: ZONAS[d.zone] ? d.zone : '' });
 };
 const load = o => { takeCfg(o.cfg); (Array.isArray(o.items) ? o.items : []).filter(okItem).forEach(([k, v]) => items.set(k, v)); };
 try { const o = JSON.parse(localStorage.getItem(LS) || 'null'); if (o) load(o); } catch { }
@@ -41,7 +36,7 @@ function read() {
   if (s) {
     const q = s.presence, n = q.n | 0, same = remote && remote.peer === s.peer;
     remote = { live: !!q.live, ex: String(q.ex || ''), a: num(q.a, -1, 2), pl: q.pl === 'mano' ? 'mano' : 'dorso', peer: s.peer, seen: performance.now() };
-    if (!same || lastCmd === null) lastCmd = n; else if (n !== lastCmd) { lastCmd = n; toggle(); }
+    if (!same || lastCmd === null) lastCmd = n; else if (n !== lastCmd) { lastCmd = n; if (view === 'guia') toggle(); }
   } else { remote = null; lastCmd = null; }
   guide = g ? { ex: EX[g.presence.ex] ? g.presence.ex : 'ext', st: String(g.presence.st || 'idle'), f: num(g.presence.f, 0, 1), rep: g.presence.rep | 0, p: PACE[g.presence.p] ? g.presence.p : 'ok', cue: String(g.presence.cue || 'Listo').slice(0, 60) } : null;
   status();
@@ -71,27 +66,32 @@ const wakeAudio = () => { try { ac = ac || new (window.AudioContext || webkitAud
 const opt = (el, arr, val) => { el.replaceChildren(...arr.map(([v, t]) => new Option(t, v))); el.value = String(val); };
 const kgTxt = k => k ? fmt(k) + ' kg' : 'Sin peso';
 function draw() {
-  const ss = list('s-'), gs = list('g-'), e = EX[cfg.ex], iso = cfg.ex === 'iso';
-  $('exs').replaceChildren(...Object.entries(EX).map(([k, x]) => { const b = document.createElement('button'); b.textContent = x.short; b.setAttribute('aria-pressed', k === cfg.ex); b.disabled = !!S; b.onclick = () => { cfg.ex = k; if (k === 'iso') { cfg.sets = 5; cfg.reps = 1; cfg.kg = 0; } else if (cfg.reps < 6) { cfg.reps = 12; cfg.sets = 1; } saveCfg(); }; return b; }));
+  const ss = list('s-'), gs = list('g-'), e = EX[cfg.ex], iso = isIso(), T = tab || (cfg.plan.includes(cfg.ex) ? 'mia' : e.grp);
+  const B = (t, on, f) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', on); b.disabled = !!S; b.onclick = f; return b; };
+  const today = new Date().toDateString(), did = k => ss.some(s => s.ex === k && s.done && new Date(s.at).toDateString() === today);
+  $('grps').replaceChildren(...[...(cfg.plan.length ? [['mia', 'Mi rutina']] : []), ...Object.entries(GRUPOS)].map(([k, t]) => B(t, k === T, () => { tab = k; draw(); })));
+  $('planN').textContent = T === 'mia' ? 'Para ' + cfg.planName.toLowerCase() + '. Marcados, los que ya has hecho hoy.' : '';
+  $('exs').replaceChildren(...(T === 'mia' ? cfg.plan : Object.keys(EX).filter(k => EX[k].grp === T)).map(k => B((T === 'mia' ? EX[k].name : EX[k].short) + (did(k) ? ' ✓' : ''), k === cfg.ex, () => choose(k))));
   $('side').value = cfg.side; $('tear').value = cfg.tear;
   opt($('sets'), [1, 2, 3, 4, 5].map(n => [n, n]), cfg.sets);
   $('repsL').textContent = iso ? 'Segundos' : 'Repeticiones';
-  opt($('reps'), (iso ? [20, 30, 45] : [6, 8, 10, 12, 15]).map(n => [n, n]), iso ? cfg.hold : cfg.reps);
-  const canKg = cfg.tear === 'no' && !iso && cfg.phase > 1; if (!canKg && cfg.kg) cfg.kg = 0;
+  opt($('reps'), (iso ? [10, 20, 30, 45] : [6, 8, 10, 12, 15]).map(n => [n, n]), iso ? cfg.hold : cfg.reps);
+  const canKg = cfg.tear === 'no' && !!e.kg && cfg.phase > 1; if (!canKg && cfg.kg) cfg.kg = 0;
   opt($('kg'), (canKg ? [0, .5, 1, 1.5, 2, 2.5, 3, 4, 5] : [0]).map(k => [k, kgTxt(k)]), cfg.kg);
-  $('kgNote').textContent = cfg.tear === 'si' ? 'Con rotura parcial, el peso lo decide tu médico o tu fisio. Aquí queda bloqueado, y consulta también antes de empezar sin peso.' : cfg.tear === '?' ? 'El peso se desbloquea en la fase de carga ligera y cuando confirmes que no hay rotura.' : cfg.phase < 2 ? 'El peso se desbloquea en la fase de carga ligera.' : 'Si agarrar la pesa duele, usa una muñequera lastrada en la palma.';
+  $('kgNote').textContent = !e.kg ? 'Este ejercicio se hace sin pesas.' : cfg.tear === 'si' ? 'Con rotura parcial, el peso lo decide tu médico o tu fisio. Aquí queda bloqueado, y consulta también antes de empezar sin peso.' : cfg.tear === '?' ? 'El peso se desbloquea en la fase de carga ligera y cuando confirmes que no hay rotura.' : cfg.phase < 2 ? 'El peso se desbloquea en la fase de carga ligera.' : 'Si agarrar la pesa duele, usa una muñequera lastrada en la palma.';
   ['side', 'sets', 'reps', 'kg', 'tear'].forEach(i => $(i).disabled = !!S);
-  $('phs').replaceChildren(...PHASES.map((p, i) => { const b = document.createElement('button'); b.setAttribute('aria-pressed', i === cfg.phase); b.disabled = !!S; [['h3', p.name], ['span', p.when], ['span', p.dose], ['span', p.freq]].forEach(([t, x]) => { const n = document.createElement(t); n.textContent = x; b.append(n); }); b.onclick = () => { Object.assign(cfg, fromPhase(i)); saveCfg(); }; return b; }));
-  const mine = ss.filter(s => s.side === cfg.side), ad = advise(cfg, mine, weeks()); $('adv').textContent = ad.t; $('advB').hidden = !ad.set || !!S; $('advB').onclick = () => { Object.assign(cfg, ad.set); saveCfg(); };
+  $('phs').replaceChildren(...PHASES.map((p, i) => { const b = document.createElement('button'); b.setAttribute('aria-pressed', i === cfg.phase); b.disabled = !!S; [['h3', p.name], ['span', p.when], ['span', p.dose], ['span', p.freq]].forEach(([t, x]) => { const n = document.createElement(t); n.textContent = x; b.append(n); }); b.onclick = () => { Object.assign(cfg, fromPhase(i, cfg.ex)); tab = ''; saveCfg(); }; return b; }));
+  const ad = advise(cfg, ss, weeks()); $('adv').textContent = ad.t; $('advB').hidden = !ad.set || !!S; $('advB').onclick = () => { Object.assign(cfg, ad.set); saveCfg(); };
   const last = ss[ss.length - 1]; $('next').hidden = !(last && !last.next && new Date(last.at).toDateString() !== new Date().toDateString());
   $('next').querySelectorAll('button').forEach(b => b.onclick = () => { const { id, ...d } = last; put(id, { ...d, next: b.dataset.n }); });
-  logs($('logS'), ss, s => `${day(s.at)}: ${EX[s.ex]?.short || 'Ejercicio'}, ${s.ex === 'iso' ? s.sets + ' aguantes' : s.sets + ' × ' + s.reps}${s.kg ? ', ' + fmt(s.kg) + ' kg' : ''}. Dolor ${Number(s.pain)}/10${s.judged ? `, ritmo ${Math.round(s.good / s.judged * 100)} %` : ''}${s.done ? '' : ', sin terminar'}`);
+  logs($('logS'), ss, s => `${day(s.at)}: ${EX[s.ex]?.name || 'Ejercicio'}, ${EX[s.ex]?.iso ? s.sets + ' aguantes' : s.sets + ' × ' + s.reps}${s.kg ? ', ' + fmt(s.kg) + ' kg' : ''}. Dolor ${Number(s.pain)}/10${s.judged ? `, ritmo ${Math.round(s.good / s.judged * 100)} %` : ''}${s.done ? '' : ', sin terminar'}`);
   logs($('logG'), gs, g => `${day(g.at)}: ${fmt(Number(g.a))} kg${g.b ? `, el ${Math.round(g.a / g.b * 100)} % del sano` : ''}`);
   chart($('cP'), ss.slice(-20).map(s => [s.at, Number(s.pain)]), 10, 2, 'Límite 2/10', 'Aquí verás el dolor de cada sesión');
   chart($('cG'), gs.slice(-20).map(g => [g.at, Number(g.a)]), Math.max(20, ...gs.map(g => Math.max(+g.a, +g.b || 0))) * 1.1, gs.length && gs[gs.length - 1].b ? +gs[gs.length - 1].b : null, 'Brazo sano', 'Apunta la primera medida para empezar');
-  if (!S) { $('exName').textContent = e.name; $('cue').textContent = iso ? e.how : 'Pulsa empezar cuando estés listo'; $('big').textContent = iso ? cfg.hold : cfg.reps; $('sub').textContent = iso ? `segundos, ${cfg.sets} veces` : `repeticiones, ${cfg.sets} ${cfg.sets > 1 ? 'series' : 'serie'}. ${kgTxt(cfg.kg)}`; }
-  $('tagMt').textContent = e.tag; status();
+  if (!S) { $('exName').textContent = e.name; $('cue').textContent = e.how; $('big').textContent = iso ? cfg.hold : cfg.reps; $('sub').textContent = iso ? `segundos, ${cfg.sets} veces` : `repeticiones, ${cfg.sets} ${cfg.sets > 1 ? 'series' : 'serie'}. ${kgTxt(cfg.kg)}`; }
+  $('cue').classList.toggle('idle', !S); $('tagMt').textContent = e.tag; $('tagEt').textContent = cfg.zone ? 'Tu punto de dolor' : 'Epicóndilo'; status();
 }
+function choose(k, keep) { const e = EX[k]; cfg.ex = k; if (!e.kg) cfg.kg = 0; if (e.iso) Object.assign(cfg, { sets: e.sets, hold: e.hold, reps: 1 }); else { const p = PHASES[Math.max(1, cfg.phase)]; Object.assign(cfg, { phase: Math.max(1, cfg.phase), sets: p.sets, reps: p.reps }); } if (e.iso && BASE[e.grp][0] === k) cfg.phase = 0; if (!keep) saveCfg(); }
 function logs(ul, arr, txt) { ul.replaceChildren(...arr.slice(-5).reverse().map(x => { const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button'); s.textContent = txt(x); b.textContent = 'Borrar'; b.setAttribute('aria-label', 'Borrar registro del ' + day(x.at)); b.onclick = () => del(x.id); li.append(s, b); return li; })); }
 function chart(svg, pts, max, ref, refT, empty) {
   const W = svg.clientWidth || 340, H = 210, l = 30, b = 26, X = i => pts.length < 2 ? l + (W - l) / 2 : l + 8 + i * (W - l - 24) / (pts.length - 1), Y = v => 10 + (H - b - 10) * (1 - v / max), out = [];
@@ -102,7 +102,7 @@ function chart(svg, pts, max, ref, refT, empty) {
   svg.innerHTML = out.join('');
 }
 $('side').onchange = e => { cfg.side = e.target.value; saveCfg(); }; $('sets').onchange = e => { cfg.sets = +e.target.value; saveCfg(); };
-$('reps').onchange = e => { cfg[cfg.ex === 'iso' ? 'hold' : 'reps'] = +e.target.value; saveCfg(); }; $('kg').onchange = e => { cfg.kg = +e.target.value; saveCfg(); }; $('tear').onchange = e => { cfg.tear = e.target.value; saveCfg(); };
+$('reps').onchange = e => { cfg[isIso() ? 'hold' : 'reps'] = +e.target.value; saveCfg(); }; $('kg').onchange = e => { cfg.kg = +e.target.value; saveCfg(); }; $('tear').onchange = e => { cfg.tear = e.target.value; saveCfg(); };
 $('gf').onsubmit = e => { e.preventDefault(); const n = i => parseFloat($(i).value.replace(',', '.')), a = n('gripA'), b = n('gripB'); if (!(a > 0 && a < 120) || $('gripB').value && !(b > 0 && b < 120)) { $('gMsg').textContent = 'Escribe los kilos con un número entre 1 y 120.'; return; } put('g-' + Date.now(), { at: Date.now(), a, b: b || null }); $('gripA').value = $('gripB').value = ''; $('gMsg').textContent = 'Guardado.'; };
 $('voice').onclick = () => { voice = !voice; $('voice').setAttribute('aria-pressed', voice); if (!voice) try { speechSynthesis.cancel(); } catch { } };
 $('skin').onclick = () => { if (!arm) return; arm.S.skin = !arm.S.skin; $('skin').setAttribute('aria-pressed', arm.S.skin); };
@@ -110,7 +110,7 @@ $('skin').onclick = () => { if (!arm) return; arm.S.skin = !arm.S.skin; $('skin'
 let lock = null; const awake = () => { try { if (!lock || lock.released) navigator.wakeLock?.request('screen').then(l => lock = l).catch(() => { }); } catch { } };
 function toggle() {
   wakeAudio(); awake();
-  if (!S) { if (!$('sheet').hidden) return; S = new Session({ iso: cfg.ex === 'iso', sets: cfg.sets, reps: cfg.ex === 'iso' ? 1 : cfg.reps, hold: cfg.hold, rest: cfg.ex === 'iso' ? 30 : 60 }); track.reset(); warned = -1; speak(EX[cfg.ex].name + '. Prepárate.'); draw(); }
+  if (!S) { if (!$('sheet').hidden) return; S = new Session({ iso: isIso(), sets: cfg.sets, reps: isIso() ? 1 : cfg.reps, hold: cfg.hold, rest: isIso() ? (cfg.hold <= 10 ? 10 : 30) : 60 }); track.reset(); warned = -1; speak(EX[cfg.ex].name + '. Prepárate.'); draw(); }
   else if (S.st === 'pause') S.resume(); else if (S.st === 'rest') { S.t = S.rest; } else S.pause();
 }
 $('play').onclick = toggle;
@@ -150,7 +150,7 @@ function frame(now) {
   if (S && !(S.hold0 && S.st === 'rest')) {
     const before = S.st;
     for (const ev of S.step(dt, src)) {
-      if (ev === 'up') speak(cfg.ex === 'grip' ? 'Aprieta' : cfg.ex === 'pro' ? 'Gira' : 'Sube'); if (ev === 'down') speak(cfg.ex === 'grip' ? 'Suelta' : cfg.ex === 'pro' ? 'Vuelve' : 'Baja'); if (ev === 'hold') speak('Resiste');
+      if (ev === 'up') speak(UP()[0]); if (ev === 'down') speak(DOWN()[0]); if (ev === 'hold') speak(EX[cfg.ex].say || 'Resiste');
       if (ev === 'rep') beep(880); if (ev === 'rest') { beep(520, .3); speak('Descansa'); askSet(); } if (ev === 'ready') hide(); if (ev === 'stuck') speak('Pausa');
       if (ev === 'done') { beep(1040, .4); finish(true); }
     }
@@ -159,22 +159,23 @@ function frame(now) {
   }
   hud(src, dt); send(false);
   if (!arm || !seen || document.hidden) return;
-  const f = S ? S.f : cfg.ex === 'iso' ? .6 : .5 - .5 * Math.cos(now / 1000 * Math.PI / 4), goal = src != null ? src : f; act += (goal - act) * Math.min(1, dt * 14);
-  const A = arm.S; A.ex = cfg.ex; A.side = cfg.side; A.effort = Math.max(0, act); A.ghost = !!S && src != null;
-  if (cfg.ex === 'ext') { A.pitch = -38 + 68 * act; A.gp = -38 + 68 * f; A.roll = A.gr = 0; } else if (cfg.ex === 'pro') { A.pitch = A.gp = 0; A.roll = 150 * act; A.gr = 150 * f; } else { A.pitch = A.gp = cfg.ex === 'iso' ? 12 : 8; A.roll = A.gr = 0; }
+  const e = EX[cfg.ex], f = S ? S.f : e.iso ? .6 : .5 - .5 * Math.cos(now / 1000 * Math.PI / 4), goal = src != null ? src : f; act += (goal - act) * Math.min(1, dt * 14);
+  const A = arm.S, me = { pitch: 0, roll: 0, lift: 0, ...e.pose(act) }, gh = { pitch: 0, roll: 0, ...e.pose(f) };
+  Object.assign(A, me, { gp: gh.pitch, gr: gh.roll, act: e.act, stand: !!e.stand, view: e.view || 'out', side: cfg.side, effort: Math.max(0, act), ghost: !!S && src != null && !me.lift, pain: cfg.zone || (e.view === 'in' ? 'med' : 'lat') });
   A.phone = remote ? remote.pl : ''; arm.render();
   const small = $('cv').clientWidth < 560;
-  [['tagE', 'epi', small ? 44 : 60], ['tagM', EX[cfg.ex].at, small ? 28 : 56]].forEach(([id, p, h]) => { const [x, y] = arm.project(p), el = $(id); el.hidden = !!S && small; el.style.setProperty('--h', h + 'px'); el.style.transform = `translate(${x}px,${id === 'tagE' ? y + h : y - h - 26}px)`; });
+  [['tagE', 'pain', small ? 44 : 60], ['tagM', e.at, small ? 28 : 56]].forEach(([id, p, h]) => { const [x, y0] = arm.project(p), y = y0 + $('cv').offsetTop, el = $(id); el.classList.toggle('r', x > $('cv').clientWidth * .58); el.hidden = !!S && small || id === 'tagE' && !cfg.zone && e.view === 'in'; el.style.setProperty('--h', h + 'px'); el.style.transform = `translate(${x}px,${id === 'tagE' ? y + h : y - h - 26}px)`; });
 }
+const UP = () => EX[cfg.ex].up || ['Sube', 'Sube'], DOWN = () => EX[cfg.ex].down || ['Baja', 'Baja despacio'];
 function cueText() {
-  if (S.st === 'ready') return 'Prepárate: ' + Math.max(1, Math.ceil(3 - S.t)); if (S.st === 'pause') return 'En pausa. Si duele, para'; if (S.st === 'rest') return 'Descansa'; if (S.st === 'hold') return 'Resiste sin moverte'; if (S.st === 'done') return 'Hecho';
-  if (S.t > S.T) return S.st === 'up' ? 'Un poco más arriba, si no duele' : 'Termina de bajar';
-  return cfg.ex === 'grip' ? S.st === 'up' ? 'Aprieta' : 'Suelta despacio' : cfg.ex === 'pro' ? S.st === 'up' ? 'Gira la palma arriba' : 'Vuelve despacio' : S.st === 'up' ? 'Sube' : 'Baja despacio';
+  if (S.st === 'ready') return 'Prepárate: ' + Math.max(1, Math.ceil(3 - S.t)); if (S.st === 'pause') return 'En pausa. Si duele, para'; if (S.st === 'rest') return 'Descansa'; if (S.st === 'hold') return EX[cfg.ex].say || 'Resiste sin moverte'; if (S.st === 'done') return 'Hecho';
+  if (S.t > S.T) return S.st === 'up' ? 'Un poco más, si no duele' : 'Termina de volver';
+  return S.st === 'up' ? UP()[1] : DOWN()[1];
 }
 const track = makeTrack($('tk')), preview = new Session({}); preview.st = 'up'; let warned = -1;
 function hud(src, dt) {
-  const pv = S || (preview.reps = cfg.reps, preview), p = $('pace'), was = track.pace; $('tk').hidden = cfg.ex === 'iso';
-  if (cfg.ex !== 'iso') track.draw(pv, src, dt, !!S && !['pause', 'done'].includes(S.st) && !(S.hold0 && S.st === 'rest'));
+  const pv = S || (preview.reps = cfg.reps, preview), p = $('pace'), was = track.pace; $('tk').hidden = isIso();
+  if (!isIso()) track.draw(pv, src, dt, !!S && !['pause', 'done'].includes(S.st) && !(S.hold0 && S.st === 'rest'));
   const go = S && (S.st === 'up' || S.st === 'down') && src != null; p.hidden = !(go || !S && src != null);
   if (!p.hidden) { setT('pace', go ? PACE[track.pace][0] : 'Mueve la mano: la bola eres tú'); p.style.color = go ? PACE[track.pace][1] : '#fff'; }
   if (go && track.pace !== was) { if (track.pace === 'fast' && warned !== S.total) { warned = S.total; speak('Más despacio'); } send(true); }
@@ -229,12 +230,25 @@ setInterval(() => {
   if (guide && guide.rep !== mRep) { mRep = guide.rep; if (mRep) vib(40); }
 }, 50);
 
+// ---------- Localizador de dolor ----------
+const dolor = makeDolor({
+  side: () => cfg.side,
+  last: () => list('d-').slice(-3).reverse().map(d => `${day(d.at)}: ${ZONAS[d.zone].name.toLowerCase()}${RES[d.res] ? '. ' + RES[d.res].name : '. Sin músculo claro'}`),
+  save: d => put('d-' + Date.now(), { at: Date.now(), side: cfg.side, ...d }),
+  start: (plan, ex, zone, name) => { Object.assign(cfg, { plan: [...plan], planName: name, zone }); tab = 'mia'; choose(ex, true); saveCfg(); location.hash = 'guia'; scrollTo(0, 0); }
+});
+
 // ---------- Papel de este dispositivo ----------
-function setRole(r) { role = r; $('guia').hidden = r !== 'guia'; $('movil').hidden = r !== 'movil'; $('rGuia').setAttribute('aria-pressed', r === 'guia'); $('rMovil').setAttribute('aria-pressed', r === 'movil'); if (S && r === 'movil') S.pause(); say(r === 'guia' ? { role: r, live: null, a: null, pl: null } : { role: r, st: null, f: null, cue: null }); if (r === 'movil') movilView(); else draw(); }
-const route = () => { const m = location.hash.startsWith('#movil'), c = Sala.clean(location.hash.slice(7)); if (m) { if (c.length === 6) { $('codeI').value = c; Sala.join(c); } else if (Sala.mode !== 'movil') Sala.leave(); } else Sala.host(); setRole(m ? 'movil' : 'guia'); read(); };
+function setView(v) {
+  view = v; role = v === 'movil' ? 'movil' : 'guia'; ['guia', 'movil', 'dolor'].forEach(k => $(k).hidden = k !== v); [['rGuia', 'guia'], ['rMovil', 'movil'], ['rDolor', 'dolor']].forEach(([b, k]) => $(b).setAttribute('aria-pressed', k === v));
+  if (S && v !== 'guia') S.pause(); say(role === 'guia' ? { role, live: null, a: null, pl: null } : { role, st: null, f: null, cue: null });
+  if (v === 'dolor') dolor.show(); else dolor.hide(); if (v === 'movil') movilView(); else draw();
+}
+const route = () => { const h = location.hash, m = h.startsWith('#movil'), c = Sala.clean(h.slice(7)); if (m) { if (c.length === 6) { $('codeI').value = c; Sala.join(c); } else if (Sala.mode !== 'movil') Sala.leave(); } else Sala.host(); setView(m ? 'movil' : h === '#dolor' ? 'dolor' : 'guia'); read(); };
+$('rDolor').onclick = $('goDolor').onclick = () => { location.hash = 'dolor'; scrollTo(0, 0); };
 $('rGuia').onclick = () => { location.hash = 'guia'; }; $('rMovil').onclick = () => { location.hash = 'movil'; };
 $('join').onsubmit = e => { e.preventDefault(); const c = Sala.clean($('codeI').value); if (c.length !== 6) return setT('mLink', 'El código tiene 6 letras o números.'); location.hash = 'movil-' + c; Sala.join(c); };
 addEventListener('hashchange', route); Sala.on(read); document.addEventListener('visibilitychange', () => { if (!document.hidden && (S || motion)) awake(); });
-let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => role === 'guia' && draw(), 150); });
+let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => view === 'guia' && draw(), 150); });
 route(); requestAnimationFrame(frame);
 }
