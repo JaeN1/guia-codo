@@ -21,6 +21,7 @@ Sin móvil también funciona: las repeticiones se cuentan por tiempo.
 | `sala.js` | Conexión entre dispositivos (WebRTC con PeerJS) |
 | `logic.js` | Ángulo del sensor, motor de la sesión y regla de carga |
 | `arm.js` | Brazo en 3D (three.js) |
+| `track.js` | Pista de ritmo con tu bola |
 | `lib/` | three.js r128, PeerJS 1.5.5 y qrcode-generator 1.4.4, todos con licencia MIT |
 
 ## Datos

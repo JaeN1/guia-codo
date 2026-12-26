@@ -43,7 +43,7 @@ function read() {
     remote = { live: !!q.live, ex: String(q.ex || ''), a: num(q.a, -1, 2), pl: q.pl === 'mano' ? 'mano' : 'dorso', peer: s.peer, seen: performance.now() };
     if (!same || lastCmd === null) lastCmd = n; else if (n !== lastCmd) { lastCmd = n; toggle(); }
   } else { remote = null; lastCmd = null; }
-  guide = g ? { ex: EX[g.presence.ex] ? g.presence.ex : 'ext', st: String(g.presence.st || 'idle'), f: num(g.presence.f, 0, 1), rep: g.presence.rep | 0, cue: String(g.presence.cue || 'Listo').slice(0, 60) } : null;
+  guide = g ? { ex: EX[g.presence.ex] ? g.presence.ex : 'ext', st: String(g.presence.st || 'idle'), f: num(g.presence.f, 0, 1), rep: g.presence.rep | 0, p: PACE[g.presence.p] ? g.presence.p : 'ok', cue: String(g.presence.cue || 'Listo').slice(0, 60) } : null;
   status();
 }
 const say = o => Sala.presence(o);
@@ -110,7 +110,7 @@ $('skin').onclick = () => { if (!arm) return; arm.S.skin = !arm.S.skin; $('skin'
 let lock = null; const awake = () => { try { if (!lock || lock.released) navigator.wakeLock?.request('screen').then(l => lock = l).catch(() => { }); } catch { } };
 function toggle() {
   wakeAudio(); awake();
-  if (!S) { if (!$('sheet').hidden) return; S = new Session({ iso: cfg.ex === 'iso', sets: cfg.sets, reps: cfg.ex === 'iso' ? 1 : cfg.reps, hold: cfg.hold, rest: cfg.ex === 'iso' ? 30 : 60 }); speak(EX[cfg.ex].name + '. Prepárate.'); draw(); }
+  if (!S) { if (!$('sheet').hidden) return; S = new Session({ iso: cfg.ex === 'iso', sets: cfg.sets, reps: cfg.ex === 'iso' ? 1 : cfg.reps, hold: cfg.hold, rest: cfg.ex === 'iso' ? 30 : 60 }); track.reset(); warned = -1; speak(EX[cfg.ex].name + '. Prepárate.'); draw(); }
   else if (S.st === 'pause') S.resume(); else if (S.st === 'rest') { S.t = S.rest; } else S.pause();
 }
 $('play').onclick = toggle;
@@ -157,7 +157,7 @@ function frame(now) {
     if (S && (S.st === 'ready' || S.st === 'rest' && S.rest - S.t < 3.05) && Math.floor(S.t) !== beat) { beat = Math.floor(S.t); beep(440, .05, .07); }
     if (S && before !== S.st) send(true);
   }
-  hud(src); send(false);
+  hud(src, dt); send(false);
   if (!arm || !seen || document.hidden) return;
   const f = S ? S.f : cfg.ex === 'iso' ? .6 : .5 - .5 * Math.cos(now / 1000 * Math.PI / 4), goal = src != null ? src : f; act += (goal - act) * Math.min(1, dt * 14);
   const A = arm.S; A.ex = cfg.ex; A.side = cfg.side; A.effort = Math.max(0, act); A.ghost = !!S && src != null;
@@ -168,22 +168,27 @@ function frame(now) {
 }
 function cueText() {
   if (S.st === 'ready') return 'Prepárate: ' + Math.max(1, Math.ceil(3 - S.t)); if (S.st === 'pause') return 'En pausa. Si duele, para'; if (S.st === 'rest') return 'Descansa'; if (S.st === 'hold') return 'Resiste sin moverte'; if (S.st === 'done') return 'Hecho';
-  if (S.cue === 'slow') return 'Más despacio, sigue la mano blanca'; if (S.t > S.T) return S.st === 'up' ? 'Un poco más arriba, si no duele' : 'Termina de bajar';
+  if (S.t > S.T) return S.st === 'up' ? 'Un poco más arriba, si no duele' : 'Termina de bajar';
   return cfg.ex === 'grip' ? S.st === 'up' ? 'Aprieta' : 'Suelta despacio' : cfg.ex === 'pro' ? S.st === 'up' ? 'Gira la palma arriba' : 'Vuelve despacio' : S.st === 'up' ? 'Sube' : 'Baja despacio';
 }
-function hud(src) {
-  const g = $('gT').parentElement.clientHeight - 40; $('gT').style.transform = `translateY(${-(S ? S.f : 0) * g}px)`; $('gA').hidden = src == null; if (src != null) $('gA').style.transform = `translateY(${-Math.max(0, Math.min(1, src)) * g}px)`;
+const track = makeTrack($('tk')), preview = new Session({}); preview.st = 'up'; let warned = -1;
+function hud(src, dt) {
+  const pv = S || (preview.reps = cfg.reps, preview), p = $('pace'), was = track.pace; $('tk').hidden = cfg.ex === 'iso';
+  if (cfg.ex !== 'iso') track.draw(pv, src, dt, !!S && !['pause', 'done'].includes(S.st) && !(S.hold0 && S.st === 'rest'));
+  const go = S && (S.st === 'up' || S.st === 'down') && src != null; p.hidden = !(go || !S && src != null);
+  if (!p.hidden) { setT('pace', go ? PACE[track.pace][0] : 'Mueve la mano: la bola eres tú'); p.style.color = go ? PACE[track.pace][1] : '#fff'; }
+  if (go && track.pace !== was) { if (track.pace === 'fast' && warned !== S.total) { warned = S.total; speak('Más despacio'); } send(true); }
   setT('play', !S ? 'Empezar' : S.st === 'pause' ? 'Seguir' : S.st === 'rest' ? 'Saltar descanso' : 'Pausa'); $('hurt').hidden = !S || S.st === 'done'; if (!S) return;
   setT('cue', cueText()); const rest = S.st === 'rest', hold = S.st === 'hold'; setT('big', String(rest ? Math.ceil(S.rest - S.t) : S.iso ? Math.ceil(hold ? S.hold - S.t : S.hold) : S.rep));
   setT('sub', rest ? 'segundos de descanso' : `${S.iso ? 'segundos' : 'de ' + S.reps}, serie ${S.set} de ${S.sets}`);
 }
 function send(force) {
   const n = performance.now(); if (!force && n - sentAt < 120) return; if (!S && !force && n - sentAt < 1000) return; sentAt = n;
-  say({ role: 'guia', ex: cfg.ex, st: S ? S.st : 'idle', f: S ? +S.f.toFixed(2) : 0, rep: S ? S.rep : 0, cue: S ? cueText() : 'Listo' });
+  say({ role: 'guia', ex: cfg.ex, st: S ? S.st : 'idle', f: S ? +S.f.toFixed(2) : 0, rep: S ? S.rep : 0, p: S ? track.pace : 'ok', cue: !S ? 'Listo' : track.pace !== 'ok' ? PACE[track.pace][0] : cueText() });
 }
 
 // ---------- Móvil sensor ----------
-let place = 'dorso', g = null, gAt = 0, motion = false, cal = null, tmp = null, busy = false, cmd = 0, solo = 'ext', mRep = 0;
+let place = 'dorso', g = null, gAt = 0, motion = false, cal = null, tmp = null, busy = false, cmd = 0, solo = 'ext', mRep = 0, mPace = 'ok';
 const exNow = () => guide?.ex || solo;
 function onMotion(e) { const a = e.accelerationIncludingGravity; if (!a || a.x == null) return; const n = performance.now(), v = [a.x, a.y, a.z], k = g ? 1 - Math.exp(-(n - gAt) / 110) : 1; g = g ? g.map((q, i) => q + (v[i] - q) * k) : v; gAt = n; }
 $('mOn').onclick = async () => {
@@ -220,6 +225,7 @@ setInterval(() => {
   if (role !== 'movil') return; const ok = motion && cal && g && performance.now() - gAt < 1000, deg = ok ? angleOf(cal, g) : 0, a = ok ? deg / (cal.rom * .9) : 0;
   say({ role: 'movil', live: !!(motion && g), ex: ok ? cal.ex : '', a: +a.toFixed(3), pl: place, n: cmd });
   if (!ok) return; $('dA').style.transform = `scaleY(${Math.max(0, Math.min(1, a * .9))})`; $('dN').textContent = Math.round(deg) + '°'; $('dT').style.bottom = (guide ? guide.f : 1) * 90 + '%'; $('dC').textContent = guide ? String(guide.cue || 'Listo') : 'Sin conexión con la pantalla guía'; $('holdB').textContent = !guide || guide.st === 'idle' || guide.st === 'pause' ? 'Mantén pulsado para empezar' : guide.st === 'rest' ? 'Mantén pulsado para saltar descanso' : 'Mantén pulsado para pausar'; $('holdB').disabled = !guide;
+  if (guide && guide.p !== mPace) { mPace = guide.p; if (mPace === 'fast') vib([40, 60, 40]); }
   if (guide && guide.rep !== mRep) { mRep = guide.rep; if (mRep) vib(40); }
 }, 50);
 

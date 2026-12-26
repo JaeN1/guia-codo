@@ -55,6 +55,14 @@ class Session {
     }
     return ev;
   }
+  // Objetivo dentro de u segundos, para dibujar el recorrido que viene.
+  at(u) {
+    const T = this.T, cyc = (c, rep) => { const i = Math.floor(c / (2 * T)), p = c - i * 2 * T; return c < 0 || rep + i >= this.reps ? 0 : p < T ? ease(p / T) : 1 - ease((p - T) / T); };
+    if (this.iso) return 0;
+    if (this.st === 'up' || this.st === 'down') return cyc((this.st === 'down' ? T : 0) + Math.min(this.t, T * .9999) + u, this.rep);
+    if (this.st === 'ready') return cyc(u - (3 - this.t), this.rep);
+    return this.st === 'rest' ? cyc(u - (this.rest - this.t) - 3, 0) : 0;
+  }
   endSet(ev) {
     this.f = 0; this.cue = '';
     if (this.set >= this.sets) { this.go('done'); ev.push('done'); } else { this.go('rest'); ev.push('rest'); }

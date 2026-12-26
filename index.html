@@ -31,26 +31,26 @@ label{display:grid;gap:4px;font-size:15px;color:var(--soft)}.soft{color:var(--so
 
 <main id="guia">
 <style>
-.stage{position:relative;height:min(68vh,640px);min-height:440px;background:radial-gradient(ellipse at 45% 40%,#17575c,#0c3d42 70%);color:#f1fbf9;overflow:hidden}
-.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
-.stage>div,.stage>span{position:absolute;pointer-events:none}.tl{left:max(5vw,16px);top:16px;right:84px}.tl h1{font-size:clamp(26px,4vw,40px)}
+.stage{position:relative;height:min(86vh,780px);min-height:590px;background:radial-gradient(ellipse at 45% 40%,#17575c,#0c3d42 70%);color:#f1fbf9;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}#cv{height:calc(100% - 230px);touch-action:pan-y;cursor:grab}
+.stage>div,.stage>span{position:absolute;pointer-events:none}.tl{left:max(5vw,16px);top:16px;right:min(36vw,300px)}.tl h1{font-size:clamp(26px,4vw,40px)}
 #cue{font-size:clamp(20px,3vw,28px);font-weight:500;color:#ffd9d2;min-height:1.4em}
-.bl{left:max(5vw,16px);bottom:84px}.bl .num{font-size:clamp(72px,13vw,132px);line-height:.85}.bl small{display:block;font-size:17px}
-.stage>.gauge{right:max(5vw,16px);top:20px;bottom:88px;width:40px;border-radius:20px;background:#ffffff1c}
+.bl{right:max(5vw,16px);top:16px;text-align:right;max-width:34vw}.bl .num{font-size:clamp(68px,11vw,116px);line-height:.85}.bl small{display:block;font-size:16px;line-height:1.25;margin-top:6px}
+.stage>.track{left:0;right:0;bottom:76px;height:180px}.track canvas{width:100%;height:100%}#pace{position:absolute;right:max(5vw,16px);top:-34px;font-size:21px;font-weight:600;padding:4px 12px;border-radius:9px;background:#0c3d42;color:#8ff0d0}
 .gauge i{position:absolute;left:0;right:0;height:40px;border-radius:20px;bottom:0;will-change:transform}#gT{background:#ffffff38}#gA{background:var(--hot);left:8px;right:8px;height:24px;margin-bottom:8px}
 .stage>.bar{left:max(5vw,16px);right:max(5vw,16px);bottom:18px;display:flex;gap:8px;flex-wrap:nowrap;pointer-events:auto}
 .bar button{border-color:#ffffff59;background:#0c3d42cc;color:#f1fbf9;padding-inline:14px}.bar button[aria-pressed=true]{background:#e9f5f3;color:#0c3d42;border-color:#e9f5f3}.bar button.go{background:#ff5a45;border-color:#ff5a45;color:#260500;font-weight:600;flex:0 1 210px}
 .stage>.tag{left:0;top:0;font-size:14px;line-height:1.2;white-space:nowrap}.tag::before{content:"";position:absolute;left:0;top:100%;height:var(--h,34px);border-left:1.5px solid #ffffffa0}#tagE::before{top:auto;bottom:100%}.tag b{display:block;transform:translateX(-6px);background:#0c3d42d9;padding:3px 8px;border-radius:6px;font-weight:500}
 .stage>.sheet{inset:auto 0 0 0;background:var(--bg);color:var(--ink);padding:20px max(5vw,16px) 22px;pointer-events:auto;display:grid;gap:12px;z-index:3}
 .pain{display:grid;grid-template-columns:repeat(11,1fr);gap:6px}.pain button{padding:0;font-weight:600}.pain button:nth-child(n+4){border-color:var(--red)}
-@media(max-width:560px){.pain{grid-template-columns:repeat(6,1fr)}.stage{min-height:500px}.bar #skin{display:none}}
+@media(max-width:560px){.pain{grid-template-columns:repeat(6,1fr)}.stage>.track{height:160px}.bar #skin{display:none}}
 </style>
 <section class="stage" aria-label="Ejercicio guiado">
   <canvas id="cv" aria-label="Brazo en 3D con el músculo que trabaja en rojo. Arrastra para girarlo."></canvas>
   <span class="tag" id="tagE" hidden><b>Epicóndilo: donde duele</b></span><span class="tag" id="tagM" hidden><b id="tagMt"></b></span>
   <div class="tl"><h1 id="exName">Extensión de muñeca</h1><p id="cue" role="status">Pulsa empezar cuando estés listo</p></div>
   <div class="bl"><span class="num" id="big">0</span><small id="sub"></small></div>
-  <div class="gauge" aria-hidden="true"><i id="gT"></i><i id="gA" hidden></i></div>
+  <div class="track" aria-hidden="true"><canvas id="tk"></canvas><span id="pace" hidden></span></div>
   <div class="bar"><button class="go" id="play">Empezar</button><button id="hurt" hidden>Me duele, paro</button><button id="voice" aria-pressed="true">Voz</button><button id="skin" aria-pressed="false">Ver piel</button></div>
   <div class="sheet" id="sheet" hidden><h3 id="shT"></h3><div class="pain" id="pain"></div><p class="small soft" id="shS">0 es nada de dolor y 10 el peor imaginable.</p><div class="row" id="shB"></div></div>
 </section>
@@ -74,7 +74,7 @@ label{display:grid;gap:4px;font-size:15px;color:var(--soft)}.soft{color:var(--so
 <section class="band"><div class="in"><h2>Conecta el móvil como sensor</h2>
   <div class="pair"><div id="qr" role="img" aria-label="Código QR para abrir esta página en el móvil"></div><div style="display:grid;gap:10px;align-content:center"><p>Escanea el código con la cámara del móvil. Se abrirá esta página ya conectada.</p><p class="soft">Si no puedes escanear, abre esta misma dirección en el móvil, pulsa «Móvil sensor» y escribe:</p><strong class="num" id="code">······</strong><div class="row"><span class="dot" id="dot"></span><span id="link" role="status">Preparando la conexión…</span></div></div></div>
   <ul class="steps"><li><h3>Sujétalo al dorso de la mano</h3><p>Con una cinta elástica o la correa de correr. Así no haces pinza, que es justo el gesto que duele. Cuando agarrar no pase de 2/10, puedes llevarlo en la mano.</p></li>
-  <li><h3>Calibra en dos gestos</h3><p>Mano colgando y mano arriba hasta tu tope cómodo. El rojo sigue tu mano y el blanco marca el ritmo.</p></li>
+  <li><h3>Calibra en dos gestos</h3><p>Mano colgando y mano arriba hasta tu tope cómodo. La bola roja eres tú y el aro blanco es el ritmo: si te adelantas vas rápido, si te quedas atrás vas lento.</p></li>
   <li><h3>Sin móvil también funciona</h3><p>Pulsa empezar y sigue el ritmo en pantalla. Las repeticiones se cuentan por tiempo.</p></li></ul></div></section>
 
 <style>.ph{background:var(--deep);color:#e9f5f3}.phs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media(max-width:940px){.phs{grid-template-columns:1fr 1fr}}@media(max-width:460px){.phs{grid-template-columns:1fr}}.phs button{display:grid;gap:6px;text-align:left;align-content:start;padding:18px;border-color:#ffffff40;font-weight:400;border-radius:14px}.phs button[aria-pressed=true]{background:#ff5a45;border-color:#ff5a45;color:#260500}.phs span{font-size:16px}</style>
@@ -107,5 +107,5 @@ label{display:grid;gap:4px;font-size:15px;color:var(--soft)}.soft{color:var(--so
 </div></main>
 
 <script src="lib/three.min.js"></script><script src="lib/peerjs.min.js"></script><script src="lib/qrcode.js"></script>
-<script src="sala.js"></script><script src="logic.js"></script><script src="arm.js"></script><script src="app.js"></script>
+<script src="sala.js"></script><script src="logic.js"></script><script src="arm.js"></script><script src="track.js"></script><script src="app.js"></script>
 </body></html>
