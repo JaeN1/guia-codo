@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guía de codo</title>
+<meta name="description" content="Rutina guiada para codo de tenista: brazo en 3D, ritmo y repeticiones en una pantalla, y el móvil como sensor de movimiento.">
+<meta name="theme-color" content="#0c3d42">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c3d42'/%3E%3Cpath d='M7 7l5 12 14 1' fill='none' stroke='%23e9f5f3' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='19' r='3.4' fill='%23ff5a45'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&display=swap">
+<style>
+/* Paño quirúrgico (petróleo), músculo (rojo) y tendón (marfil frío). */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a2225);--ink:light-dark(#10282b,#e9f5f3);--soft:light-dark(#4b6467,#a3bfbe);--line:light-dark(#c9d8d7,#24484b);--tint:light-dark(#e4f0ee,#113236);--deep:#0c3d42;--red:light-dark(#c93420,#ff7a66);--hot:#ff5a45;--btn:light-dark(#0c3d42,#d9f3ef);--btnink:light-dark(#fff,#0a2225)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Semi Condensed",Barlow,"Arial Narrow",sans-serif;font-weight:600;line-height:1.08;margin:0}
+h2{font-size:clamp(28px,4vw,38px)}h3{font-size:21px}p{margin:0;max-width:66ch}a{color:inherit}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border:1.5px solid var(--line);background:none;border-radius:10px;padding:8px 16px;font-weight:500}
+button.go{background:var(--btn);color:var(--btnink);border-color:var(--btn)}button[aria-pressed=true]{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+input,select{font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;width:100%}
+label{display:grid;gap:4px;font-size:15px;color:var(--soft)}.soft{color:var(--soft)}.small{font-size:15px}
+.band{padding:clamp(32px,5vw,60px) max(5vw,16px)}.in{max-width:1180px;margin:auto;display:grid;gap:22px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.role{display:flex;background:var(--deep);padding:8px max(5vw,16px);gap:6px;color:#e9f5f3}
+.role button{border-color:#ffffff40;flex:1;max-width:220px}.role button[aria-pressed=true]{background:#e9f5f3;color:#0c3d42;border-color:#e9f5f3}
+</style>
+<nav class="role" aria-label="Uso de este dispositivo"><button id="rGuia" aria-pressed="true">Pantalla guía</button><button id="rMovil" aria-pressed="false">Móvil sensor</button></nav>
+
+<main id="guia">
+<style>
+.stage{position:relative;height:min(68vh,640px);min-height:440px;background:radial-gradient(ellipse at 45% 40%,#17575c,#0c3d42 70%);color:#f1fbf9;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.stage>div,.stage>span{position:absolute;pointer-events:none}.tl{left:max(5vw,16px);top:16px;right:84px}.tl h1{font-size:clamp(26px,4vw,40px)}
+#cue{font-size:clamp(20px,3vw,28px);font-weight:500;color:#ffd9d2;min-height:1.4em}
+.bl{left:max(5vw,16px);bottom:84px}.bl .num{font-size:clamp(72px,13vw,132px);line-height:.85}.bl small{display:block;font-size:17px}
+.stage>.gauge{right:max(5vw,16px);top:20px;bottom:88px;width:40px;border-radius:20px;background:#ffffff1c}
+.gauge i{position:absolute;left:0;right:0;height:40px;border-radius:20px;bottom:0;will-change:transform}#gT{background:#ffffff38}#gA{background:var(--hot);left:8px;right:8px;height:24px;margin-bottom:8px}
+.stage>.bar{left:max(5vw,16px);right:max(5vw,16px);bottom:18px;display:flex;gap:8px;flex-wrap:nowrap;pointer-events:auto}
+.bar button{border-color:#ffffff59;background:#0c3d42cc;color:#f1fbf9;padding-inline:14px}.bar button[aria-pressed=true]{background:#e9f5f3;color:#0c3d42;border-color:#e9f5f3}.bar button.go{background:#ff5a45;border-color:#ff5a45;color:#260500;font-weight:600;flex:0 1 210px}
+.stage>.tag{left:0;top:0;font-size:14px;line-height:1.2;white-space:nowrap}.tag::before{content:"";position:absolute;left:0;top:100%;height:var(--h,34px);border-left:1.5px solid #ffffffa0}#tagE::before{top:auto;bottom:100%}.tag b{display:block;transform:translateX(-6px);background:#0c3d42d9;padding:3px 8px;border-radius:6px;font-weight:500}
+.stage>.sheet{inset:auto 0 0 0;background:var(--bg);color:var(--ink);padding:20px max(5vw,16px) 22px;pointer-events:auto;display:grid;gap:12px;z-index:3}
+.pain{display:grid;grid-template-columns:repeat(11,1fr);gap:6px}.pain button{padding:0;font-weight:600}.pain button:nth-child(n+4){border-color:var(--red)}
+@media(max-width:560px){.pain{grid-template-columns:repeat(6,1fr)}.stage{min-height:500px}.bar #skin{display:none}}
+</style>
+<section class="stage" aria-label="Ejercicio guiado">
+  <canvas id="cv" aria-label="Brazo en 3D con el músculo que trabaja en rojo. Arrastra para girarlo."></canvas>
+  <span class="tag" id="tagE" hidden><b>Epicóndilo: donde duele</b></span><span class="tag" id="tagM" hidden><b id="tagMt"></b></span>
+  <div class="tl"><h1 id="exName">Extensión de muñeca</h1><p id="cue" role="status">Pulsa empezar cuando estés listo</p></div>
+  <div class="bl"><span class="num" id="big">0</span><small id="sub"></small></div>
+  <div class="gauge" aria-hidden="true"><i id="gT"></i><i id="gA" hidden></i></div>
+  <div class="bar"><button class="go" id="play">Empezar</button><button id="hurt" hidden>Me duele, paro</button><button id="voice" aria-pressed="true">Voz</button><button id="skin" aria-pressed="false">Ver piel</button></div>
+  <div class="sheet" id="sheet" hidden><h3 id="shT"></h3><div class="pain" id="pain"></div><p class="small soft" id="shS">0 es nada de dolor y 10 el peor imaginable.</p><div class="row" id="shB"></div></div>
+</section>
+
+<style>
+.today{background:var(--tint)}.today .in{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:26px 44px}.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#adv{font-size:20px;line-height:1.35;font-weight:500}.dot{width:12px;height:12px;border-radius:50%;background:var(--soft);flex:none}.dot.on{background:var(--hot)}
+</style>
+<section class="band today"><div class="in">
+  <div style="display:grid;gap:14px;align-content:start"><h2>Sesión de hoy</h2>
+    <div class="row" id="exs"></div>
+    <div class="fields"><label>Brazo<select id="side"><option value="der">Derecho</option><option value="izq">Izquierdo</option></select></label><label>Series<select id="sets"></select></label><label><span id="repsL">Repeticiones</span><select id="reps"></select></label></div>
+    <div class="fields" style="grid-template-columns:1fr 2fr"><label>Peso<select id="kg"></select></label><label>¿La ecografía mostró rotura?<select id="tear"><option value="?">No lo sé todavía</option><option value="no">No, sin rotura</option><option value="si">Sí, rotura parcial</option></select></label></div>
+    <p class="small soft" id="kgNote"></p></div>
+  <div style="display:grid;gap:14px;align-content:start"><h2>Siguiente paso</h2><p id="adv"></p><div class="row"><button class="go" id="advB" hidden>Aplicar el cambio</button></div>
+    <div id="next" hidden style="display:grid;gap:8px"><p>¿Cómo está el codo tras la última sesión, comparado con antes de hacerla?</p><div class="row"><button data-n="mejor">Mejor</button><button data-n="igual">Igual</button><button data-n="peor">Peor</button></div></div>
+    <p class="small soft">Regla orientativa: sube tras tres sesiones con dolor de 2 o menos; baja si pasas de 2 o si al día siguiente estás peor. Enséñasela a tu fisio.</p></div>
+</div></section>
+
+<style>.pair{display:grid;grid-template-columns:200px 1fr;gap:28px}#qr{background:#fff;border-radius:14px;padding:10px;aspect-ratio:1;width:200px}#qr svg{display:block;width:100%;height:100%}#code{font-size:44px;letter-spacing:.12em}@media(max-width:520px){.pair{grid-template-columns:1fr}}.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:22px 36px;margin:0;padding:0;list-style:none}.steps h3{margin-bottom:6px}</style>
+<section class="band"><div class="in"><h2>Conecta el móvil como sensor</h2>
+  <div class="pair"><div id="qr" role="img" aria-label="Código QR para abrir esta página en el móvil"></div><div style="display:grid;gap:10px;align-content:center"><p>Escanea el código con la cámara del móvil. Se abrirá esta página ya conectada.</p><p class="soft">Si no puedes escanear, abre esta misma dirección en el móvil, pulsa «Móvil sensor» y escribe:</p><strong class="num" id="code">······</strong><div class="row"><span class="dot" id="dot"></span><span id="link" role="status">Preparando la conexión…</span></div></div></div>
+  <ul class="steps"><li><h3>Sujétalo al dorso de la mano</h3><p>Con una cinta elástica o la correa de correr. Así no haces pinza, que es justo el gesto que duele. Cuando agarrar no pase de 2/10, puedes llevarlo en la mano.</p></li>
+  <li><h3>Calibra en dos gestos</h3><p>Mano colgando y mano arriba hasta tu tope cómodo. El rojo sigue tu mano y el blanco marca el ritmo.</p></li>
+  <li><h3>Sin móvil también funciona</h3><p>Pulsa empezar y sigue el ritmo en pantalla. Las repeticiones se cuentan por tiempo.</p></li></ul></div></section>
+
+<style>.ph{background:var(--deep);color:#e9f5f3}.phs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media(max-width:940px){.phs{grid-template-columns:1fr 1fr}}@media(max-width:460px){.phs{grid-template-columns:1fr}}.phs button{display:grid;gap:6px;text-align:left;align-content:start;padding:18px;border-color:#ffffff40;font-weight:400;border-radius:14px}.phs button[aria-pressed=true]{background:#ff5a45;border-color:#ff5a45;color:#260500}.phs span{font-size:16px}</style>
+<section class="band ph"><div class="in"><h2>Cuatro fases, de menos a más carga</h2><div class="phs" id="phs"></div><p class="small">Dosis de las tres fases de movimiento: <a href="https://www.racgp.org.au/clinical-resources/clinical-guidelines/handi/a-z/p/physiotherapy-for-tennis-elbow" target="_blank" rel="noopener">guía HANDI del RACGP</a>. Los aguantes estáticos son una pauta habitual, sin dosis óptima demostrada.</p></div></section>
+
+<style>.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:30px 48px}.two>div{display:grid;gap:12px;align-content:start}.two svg{width:100%;height:210px;display:block;overflow:visible}svg text{font:14px Barlow,sans-serif;fill:var(--soft)}.log{list-style:none;margin:0;padding:0}.log li{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}.log button{flex:none;border:0;padding:8px;color:var(--soft)}</style>
+<section class="band"><div class="in"><h2>Tu evolución</h2><div class="two">
+  <div><h3>Dolor máximo por sesión</h3><svg id="cP" role="img" aria-label="Dolor por sesión"></svg><ul class="log" id="logS"></ul></div>
+  <div><h3>Fuerza de agarre sin dolor</h3><svg id="cG" role="img" aria-label="Fuerza de agarre por fecha"></svg>
+    <form id="gf" style="display:grid;gap:10px"><div class="fields" style="grid-template-columns:1fr 1fr"><label>Brazo con dolor, kg<input id="gripA" inputmode="decimal" autocomplete="off"></label><label>Brazo sano, kg<input id="gripB" inputmode="decimal" autocomplete="off"></label></div><div class="row"><button class="go">Guardar medida</button><span id="gMsg" class="small soft" role="status"></span></div></form>
+    <p class="small soft">Una vez por semana, con dinamómetro: aprieta poco a poco y para en cuanto notes dolor. Un cambio de unos <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12122481" target="_blank" rel="noopener">6,5 kg</a> ya es relevante.</p><ul class="log" id="logG"></ul></div>
+</div><div class="row"><button id="exp">Descargar copia</button><button id="imp">Cargar copia</button><input type="file" id="impF" accept="application/json,.json" hidden aria-label="Archivo de copia"><span class="small soft" id="where" role="status"></span></div></div></section>
+
+<section class="band today"><div class="in" style="display:grid;grid-template-columns:1fr"><h2>Para y consulta si aparece algo de esto</h2><p>Hormigueo o adormecimiento, pérdida de fuerza, codo bloqueado, dolor nocturno o un chasquido con dolor brusco. También si no mejoras tras 6 a 8 semanas constantes. Esta guía acompaña a tu fisio, no lo sustituye ni diagnostica.</p></div></section>
+</main>
+
+<main id="movil" hidden>
+<style>
+#movil{background:var(--deep);color:#f1fbf9;min-height:calc(100vh - 100px);padding:22px max(5vw,16px) 32px}#movil .in{max-width:520px;gap:20px}#movil button{border-color:#ffffff59}#movil button.go,#movil button[aria-pressed=true]{background:#e9f5f3;color:#0c3d42;border-color:#e9f5f3}#movil .soft{color:#b5d3d1}#movil h1{font-size:34px}
+.dial{position:relative;height:200px;border-radius:18px;background:#ffffff14;overflow:hidden}.dial i{position:absolute;left:0;right:0;bottom:0;height:100%;transform-origin:bottom;transform:scaleY(0);background:var(--hot)}.dial u{position:absolute;left:0;right:0;border-top:3px solid #fff;bottom:0}.dial .num{position:absolute;left:20px;top:16px;font-size:72px}.dial p{position:absolute;left:20px;bottom:14px;font-size:22px;font-weight:500;text-shadow:0 1px 6px #0c3d42}
+#holdB{min-height:72px;font-size:19px;touch-action:none;user-select:none;-webkit-user-select:none}
+</style>
+<div class="in"><h1>Este móvil es el sensor</h1>
+  <div class="row"><span class="dot" id="mDot"></span><span id="mLink" role="status">Buscando la pantalla guía…</span></div>
+  <form id="join" style="display:grid;gap:10px"><label style="color:#b5d3d1">Código de la pantalla guía<input id="codeI" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="7" style="color:var(--ink);font-size:26px;letter-spacing:.12em;text-transform:uppercase"></label><button class="go">Conectar</button></form>
+  <div><p style="margin-bottom:8px">¿Cómo lo llevas?</p><div class="row"><button id="pD" aria-pressed="true">Sujeto al dorso</button><button id="pM" aria-pressed="false">En la mano</button></div><p class="small soft" id="pN" style="margin-top:8px"></p></div>
+  <div id="s1" style="display:grid;gap:10px"><button class="go" id="mOn">Activar el sensor</button><p class="small soft" id="mMsg" role="status">En iPhone te pedirá permiso para el movimiento.</p></div>
+  <div id="s2" hidden style="display:grid;gap:12px"><h2 style="font-size:26px" id="cT"></h2><p id="cS" role="status"></p><button class="go" id="cB"></button></div>
+  <div id="s3" hidden style="display:grid;gap:14px"><div class="dial"><i id="dA"></i><u id="dT"></u><span class="num" id="dN">0°</span><p id="dC">Listo</p></div><button id="holdB" class="go">Mantén pulsado para empezar</button><button id="reC">Calibrar otra vez</button></div>
+</div></main>
+
+<script src="lib/three.min.js"></script><script src="lib/peerjs.min.js"></script><script src="lib/qrcode.js"></script>
+<script src="sala.js"></script><script src="logic.js"></script><script src="arm.js"></script><script src="app.js"></script>
+</body></html>
